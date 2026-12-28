@@ -31,6 +31,26 @@ class JobTest extends TestCase
         $this->assertNotEquals($job1->getId(), $job3->getId());
     }
 
+    public function testShouldPreserveClosureIdUsedForLocks(): void
+    {
+        $command = static function (): bool {
+            return true;
+        };
+        $otherCommand = static function (): bool {
+            return true;
+        };
+
+        $id = (new Job($command))->getId();
+
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $id);
+        $this->assertSame($id, (new Job($command))->getId());
+        $this->assertNotSame($id, (new Job($otherCommand))->getId());
+
+        if (PHP_VERSION_ID < 80600) {
+            $this->assertSame(spl_object_hash($command), $id);
+        }
+    }
+
     public function testShouldAllowCustomId()
     {
         $job = new Job('ls', [], 'aCustomId');

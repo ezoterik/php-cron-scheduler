@@ -160,8 +160,13 @@ class Job
             } elseif (is_array($command)) {
                 $this->id = md5(serialize($command));
             } else {
-                /* @var object $command */
-                $this->id = spl_object_hash($command);
+                /** @var object $command */
+                if (PHP_VERSION_ID < 80000) {
+                    $this->id = spl_object_hash($command);
+                } else {
+                    // Preserve the PHP 8 object hash used in lock filenames.
+                    $this->id = sprintf('%016x%016x', spl_object_id($command), 0);
+                }
             }
         }
 
@@ -190,10 +195,10 @@ class Job
      * the job is due. Defaults to job creation time.
      * It also defaults the execution time if not previously defined.
      *
-     * @param  DateTime  $date
+     * @param  DateTime|null  $date
      * @return bool
      */
-    public function isDue(DateTime $date = null)
+    public function isDue(?DateTime $date = null)
     {
         // The execution time is being defaulted if not defined
         if (! $this->executionTime) {
@@ -253,11 +258,11 @@ class Job
      * being executed if the previous is still running.
      * The job id is used as a filename for the lock file.
      *
-     * @param  string    $tempDir          The directory path for the lock files
-     * @param  callable  $whenOverlapping  A callback to ignore job overlapping
+     * @param  string|null    $tempDir          The directory path for the lock files
+     * @param  callable|null  $whenOverlapping  A callback to ignore job overlapping
      * @return self
      */
-    public function onlyOne($tempDir = null, callable $whenOverlapping = null)
+    public function onlyOne($tempDir = null, ?callable $whenOverlapping = null)
     {
         if ($tempDir === null || ! is_dir($tempDir)) {
             $tempDir = $this->tempDir;
